@@ -6,30 +6,55 @@ use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CustomerController extends Controller
 {
     /**
      * Menampilkan daftar pelanggan.
      */
-    public function index(Request $request): JsonResponse
+    /**
+ * Menampilkan form tambah pelanggan.
+ */
+
+/**
+ * Menampilkan daftar pelanggan melalui Inertia.
+ */
+public function index(Request $request): Response
     {
         $customers = Customer::query()
-            ->when($request->search, function ($query, $search) {
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = $request->search;
+
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
                 });
             })
             ->when($request->has('is_active'), function ($query) use ($request) {
-                $query->where('is_active', $request->boolean('is_active'));
+                $query->where(
+                    'is_active',
+                    $request->boolean('is_active')
+                );
             })
             ->orderBy('name')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return response()->json($customers);
+        return Inertia::render('Pelanggan/Index', [
+            'customers' => $customers,
+            'filters' => [
+                'search' => $request->search,
+                'is_active' => $request->input('is_active'),
+            ],
+        ]);
     }
 
+    public function create(): Response
+        {
+            return Inertia::render('Pelanggan/Create');
+        }
     /**
      * Menyimpan pelanggan baru.
      */
