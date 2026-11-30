@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -58,38 +59,37 @@ public function index(Request $request): Response
     /**
      * Menyimpan pelanggan baru.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'contact_person' => ['nullable', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30'],
+            'name' => ['required', 'string', 'max:255'],
+            'contact_person' => ['nullable', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
             'address' => ['required', 'string'],
             'notes' => ['nullable', 'string'],
         ]);
 
-        $customer = Customer::create($validated);
+        Customer::create($validated);
 
-        return response()->json([
-            'message' => 'Pelanggan berhasil ditambahkan.',
-            'data' => $customer,
-        ], 201);
+        return redirect()
+            ->route('customers.index')
+            ->with('success', 'Pelanggan berhasil ditambahkan.');
     }
 
     /**
      * Menampilkan detail pelanggan.
      */
-    public function show(Customer $customer): JsonResponse
+    public function show(Customer $customer): Response
     {
-        return response()->json([
-            'data' => $customer,
+        return Inertia::render('Pelanggan/Show', [
+            'customer' => $customer,
         ]);
     }
 
     /**
      * Memperbarui data pelanggan.
      */
-    public function update(Request $request, Customer $customer): JsonResponse
+    public function update(Request $request, Customer $customer): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -101,29 +101,28 @@ public function index(Request $request): Response
 
         $customer->update($validated);
 
-        return response()->json([
-            'message' => 'Data pelanggan berhasil diperbarui.',
-            'data' => $customer->fresh(),
-        ]);
+        return redirect()
+            ->route('customers.show', $customer)
+            ->with('success', 'Data pelanggan berhasil diperbarui.');
     }
 
+    public function edit(Customer $customer): Response
+    {
+        return Inertia::render('Pelanggan/Edit', [
+            'customer' => $customer,
+        ]);
+    }
     /**
      * Menonaktifkan pelanggan.
      */
-    public function deactivate(Customer $customer): JsonResponse
+    public function deactivate(Customer $customer): RedirectResponse
     {
-        if (! $customer->is_active) {
-            return response()->json([
-                'message' => 'Pelanggan sudah tidak aktif.',
-            ], 422);
-        }
-
         $customer->update([
-            'is_active' => false,
-        ]);
+        'is_active' => false,
+    ]);
 
-        return response()->json([
-            'message' => 'Pelanggan berhasil dinonaktifkan.',
-        ]);
+    return redirect()
+        ->route('customers.show', $customer)
+        ->with('success', 'Pelanggan berhasil dinonaktifkan.');
     }
 }

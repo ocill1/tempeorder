@@ -11,29 +11,14 @@ Route::get('/csrf-token', function () {
 });
 
 
-Route::prefix('customers')->group(function () {
-    // Menampilkan daftar pelanggan
-    Route::get('/', [CustomerController::class, 'index'])
-        ->name('customers.index');
+Route::prefix('customers')->name('customers.')->group(function () {
+    Route::get('/', [CustomerController::class, 'index'])->name('index');
+    Route::get('/create', [CustomerController::class, 'create'])->name('create');
+    Route::post('/', [CustomerController::class, 'store'])->name('store');
 
-    // Menampilkan form tambah pelanggan
-    Route::get('/create', [CustomerController::class, 'create'])
-        ->name('customers.create');
+    Route::get('/{customer}/edit', [CustomerController::class, 'edit'])->name('edit');
+    Route::get('/{customer}', [CustomerController::class, 'show'])->name('show');
 
-    // Menyimpan pelanggan baru
-    Route::post('/', [CustomerController::class, 'store'])
-        ->name('customers.store');
-
-    // Detail pelanggan
-    Route::get('/{customer}', [CustomerController::class, 'show']);
-
-    // Memperbarui pelanggan
-    Route::put('/{customer}', [CustomerController::class, 'update']);
-
-    // Menonaktifkan pelanggan
-    Route::patch('/{customer}/deactivate', [CustomerController::class, 'deactivate']);
-});
-
-Route::get('/', function () {
-    return Inertia::render('Dashboard');
+    Route::put('/{customer}', [CustomerController::class, 'update'])->name('update');
+    Route::patch('/{customer}/deactivate', [CustomerController::class, 'deactivate'])->name('deactivate');
 });
