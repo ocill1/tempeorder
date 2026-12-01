@@ -20,6 +20,9 @@ export default function Show({ customer }: ShowProps) {
     const [showConfirm, setShowConfirm] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
 
+    const [showActivateConfirm, setShowActivateConfirm] = useState(false);
+    const [isActivating, setIsActivating] = useState(false);
+
     const handleDeactivate = () => {
         router.patch(
             `/customers/${customer.id}/deactivate`,
@@ -31,6 +34,22 @@ export default function Show({ customer }: ShowProps) {
                 },
                 onFinish: () => {
                     setIsProcessing(false);
+                },
+            }
+        );
+    };
+
+    const handleActivate = () => {
+        router.patch(
+            `/customers/${customer.id}/activate`,
+            {},
+            {
+                onStart: () => setIsActivating(true),
+                onSuccess: () => {
+                    setShowActivateConfirm(false);
+                },
+                onFinish: () => {
+                    setIsActivating(false);
                 },
             }
         );
@@ -145,10 +164,23 @@ export default function Show({ customer }: ShowProps) {
                         </div>
                     </div>
                 ) : (
-                    <div className="mt-8 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                        Pelanggan ini sedang tidak aktif dan tidak dapat dipilih
-                        untuk pesanan baru.
+                    <div className="mt-8 border-t border-slate-200 pt-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-sm text-slate-500">
+                            Pelanggan ini tidak aktif dan tidak dapat dipilih
+                            untuk pesanan baru.
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={() => setShowActivateConfirm(true)}
+                            disabled={isActivating}
+                            className="min-h-12 w-full shrink-0 rounded-xl bg-emerald-700 px-5 py-3 text-base font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 sm:w-auto"
+                        >
+                            Aktifkan Kembali
+                        </button>
                     </div>
+                </div>
                 )}
             </div>
 
@@ -204,6 +236,56 @@ export default function Show({ customer }: ShowProps) {
                     </div>
                 </div>
             )}
+            {showActivateConfirm && (
+            <div
+                className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-4 sm:items-center"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="judul-konfirmasi-aktivasi"
+                onClick={() => !isActivating && setShowActivateConfirm(false)}
+            >
+                <div
+                    className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+                    aria-busy={isActivating}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <h3
+                        id="judul-konfirmasi-aktivasi"
+                        className="text-lg font-bold text-slate-900"
+                    >
+                        Aktifkan Kembali Pelanggan?
+                    </h3>
+
+                    <p className="mt-2 text-base text-slate-600">
+                        Yakin ingin mengaktifkan kembali{' '}
+                        <span className="font-semibold text-slate-900">
+                            {customer.name}
+                        </span>
+                        ? Pelanggan ini akan bisa dipilih untuk pesanan baru.
+                    </p>
+
+                    <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse">
+                        <button
+                            type="button"
+                            onClick={handleActivate}
+                            disabled={isActivating}
+                            className="min-h-12 w-full rounded-xl bg-emerald-700 px-5 py-3 text-base font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 sm:w-auto"
+                        >
+                            {isActivating ? 'Memproses...' : 'Ya, Aktifkan'}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setShowActivateConfirm(false)}
+                            disabled={isActivating}
+                            className="min-h-12 w-full rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 sm:w-auto"
+                        >
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
         </AppLayout>
     );
 }

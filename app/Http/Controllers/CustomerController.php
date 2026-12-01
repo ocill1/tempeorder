@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -15,30 +13,29 @@ class CustomerController extends Controller
     /**
      * Menampilkan daftar pelanggan.
      */
-    /**
- * Menampilkan form tambah pelanggan.
- */
-
-/**
- * Menampilkan daftar pelanggan melalui Inertia.
- */
-public function index(Request $request): Response
+    public function index(Request $request): Response
     {
-        $customers = Customer::query()
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = $request->search;
+        // Default halaman: hanya pelanggan aktif.
+        $status = $request->query('is_active', '1');
 
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
-                });
-            })
-            ->when($request->has('is_active'), function ($query) use ($request) {
-                $query->where(
-                    'is_active',
-                    $request->boolean('is_active')
-                );
-            })
+        $query = Customer::query();
+
+        // Pencarian berdasarkan nama atau nomor telepon.
+        $query->when($request->filled('search'), function ($query) use ($request) {
+            $search = $request->input('search');
+
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        });
+
+        // Filter status pelanggan.
+        if ($status !== 'all') {
+            $query->where('is_active', $status === '1');
+        }
+
+        $customers = $query
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
@@ -46,20 +43,26 @@ public function index(Request $request): Response
         return Inertia::render('Pelanggan/Index', [
             'customers' => $customers,
             'filters' => [
-                'search' => $request->search,
-                'is_active' => $request->input('is_active'),
+                'search' => $request->input('search'),
+                'is_active' => $status === 'all'
+                    ? null
+                    : $status === '1',
             ],
         ]);
     }
 
+    /**
+     * Menampilkan form tambah pelanggan.
+     */
     public function create(): Response
-        {
-            return Inertia::render('Pelanggan/Create');
-        }
+    {
+        return Inertia::render('Pelanggan/Create');
+    }
+
     /**
      * Menyimpan pelanggan baru.
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -87,10 +90,22 @@ public function index(Request $request): Response
     }
 
     /**
+     * Menampilkan form edit pelanggan.
+     */
+    public function edit(Customer $customer): Response
+    {
+        return Inertia::render('Pelanggan/Edit', [
+            'customer' => $customer,
+        ]);
+    }
+
+    /**
      * Memperbarui data pelanggan.
      */
-    public function update(Request $request, Customer $customer): RedirectResponse
-    {
+    public function update(
+        Request $request,
+        Customer $customer
+    ): RedirectResponse {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'contact_person' => ['nullable', 'string', 'max:100'],
@@ -106,23 +121,31 @@ public function index(Request $request): Response
             ->with('success', 'Data pelanggan berhasil diperbarui.');
     }
 
-    public function edit(Customer $customer): Response
-    {
-        return Inertia::render('Pelanggan/Edit', [
-            'customer' => $customer,
-        ]);
-    }
     /**
      * Menonaktifkan pelanggan.
      */
     public function deactivate(Customer $customer): RedirectResponse
     {
         $customer->update([
-        'is_active' => false,
-    ]);
+            'is_active' => false,
+        ]);
 
-    return redirect()
-        ->route('customers.show', $customer)
-        ->with('success', 'Pelanggan berhasil dinonaktifkan.');
+        return redirect()
+            ->route('customers.show', $customer)
+            ->with('success', 'Pelanggan berhasil dinonaktifkan.');
+    }
+
+    /**
+     * Mengaktifkan kembali pelanggan.
+     */
+    public function activate(Customer $customer): RedirectResponse
+    {
+        $customer->update([
+            'is_active' => true,
+        ]);
+
+        return redirect()
+            ->route('customers.show', $customer)
+            ->with('success', 'Pelanggan berhasil diaktifkan kembali.');
     }
 }

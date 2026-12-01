@@ -2,14 +2,12 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\ProductController;
 use Inertia\Inertia;
 
-Route::get('/csrf-token', function () {
-    return response()->json([
-        'token' => csrf_token(),
-    ]);
-});
-
+Route::get('/', function () {
+    return Inertia::render('Dashboard');
+})->name('dashboard');
 
 Route::prefix('customers')->name('customers.')->group(function () {
     Route::get('/', [CustomerController::class, 'index'])->name('index');
@@ -21,4 +19,17 @@ Route::prefix('customers')->name('customers.')->group(function () {
 
     Route::put('/{customer}', [CustomerController::class, 'update'])->name('update');
     Route::patch('/{customer}/deactivate', [CustomerController::class, 'deactivate'])->name('deactivate');
+    Route::patch('/{customer}/activate', [CustomerController::class, 'activate'])->name('activate');
+});
+
+Route::prefix('products')->name('products.')->group(function () {
+    Route::get('/', [ProductController::class, 'index'])->name('index');
+    Route::get('/create', [ProductController::class, 'create'])->name('create');
+    Route::post('/', [ProductController::class, 'store'])->name('store');
+
+    Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('edit');
+    Route::put('/{product}', [ProductController::class, 'update'])->name('update');
+
+    Route::patch('/{product}/deactivate', [ProductController::class, 'deactivate'])->name('deactivate');
+    Route::patch('/{product}/activate', [ProductController::class, 'activate'])->name('activate');
 });
