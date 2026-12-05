@@ -11,28 +11,30 @@ use Inertia\Response;
 class ProductController extends Controller
 {
     
+
 public function index(Request $request): Response
-    {
-        $query = Product::query();
+{
+    $query = Product::query();
 
-        $query->when($request->filled('search'), function ($query) use ($request) {
-            $search = $request->input('search');
+    $query->when($request->filled('search'), function ($query) use ($request) {
+        $search = $request->input('search');
 
-            $query->where('name', 'like', "%{$search}%");
-        });
+        $query->where('name', 'like', "%{$search}%");
+    });
 
-        $products = $query
-            ->orderBy('name')
-            ->paginate(15)
-            ->withQueryString();
+    $products = $query
+        ->orderBy('name')
+        ->paginate(15)
+        ->withQueryString();
 
-        return Inertia::render('Produk/Index', [
-            'products' => $products,
-            'filters' => [
-                'search' => $request->input('search'),
-            ],
-        ]);
-    }
+    return Inertia::render('Produk/Index', [
+        'products' => $products,
+        'filters' => [
+            'search' => $request->input('search'),
+        ],
+    ]);
+}
+
 
 
     public function create(): Response

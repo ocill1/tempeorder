@@ -82,12 +82,34 @@ class CustomerController extends Controller
     /**
      * Menampilkan detail pelanggan.
      */
-    public function show(Customer $customer): Response
+    
+public function show(Customer $customer): Response
     {
+        $products = \App\Models\Product::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get()
+            ->map(function ($product) use ($customer) {
+                $customerPrice = \App\Models\CustomerPrice::query()
+                    ->where('customer_id', $customer->id)
+                    ->where('product_id', $product->id)
+                    ->first();
+
+                return [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'default_price' => $product->default_price,
+                    'customer_price' => $customerPrice?->price,
+                    'has_special_price' => $customerPrice !== null,
+                ];
+            });
+
         return Inertia::render('Pelanggan/Show', [
             'customer' => $customer,
+            'products' => $products,
         ]);
     }
+
 
     /**
      * Menampilkan form edit pelanggan.

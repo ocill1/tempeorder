@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\CustomerPriceController;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -20,6 +21,9 @@ Route::prefix('customers')->name('customers.')->group(function () {
     Route::put('/{customer}', [CustomerController::class, 'update'])->name('update');
     Route::patch('/{customer}/deactivate', [CustomerController::class, 'deactivate'])->name('deactivate');
     Route::patch('/{customer}/activate', [CustomerController::class, 'activate'])->name('activate');
+
+    Route::put('/{customer}/prices/{product}', [CustomerPriceController::class, 'update'])->name('prices.update');
+    Route::delete('/{customer}/prices/{product}', [CustomerPriceController::class, 'reset'])->name('prices.reset');
 });
 
 Route::prefix('products')->name('products.')->group(function () {

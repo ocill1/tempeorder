@@ -29,7 +29,7 @@ export default function AppLayout({ title, children }: AppLayoutProps) {
           ? 'pesanan'
           : url.startsWith('/pembayaran')
             ? 'pembayaran'
-            : url.startsWith('/produk') || url.startsWith('/pengaturan')
+            : url.startsWith('/products') || url.startsWith('/pengaturan')
               ? 'lainnya'
               : 'beranda';
 
@@ -44,7 +44,7 @@ export default function AppLayout({ title, children }: AppLayoutProps) {
         {
             label: 'Produk',
             deskripsi: 'Atur jenis tempe dan harga',
-            href: '/produk',
+            href: '/products',
             icon: Package,
         },
         {
