@@ -1,0 +1,299 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\AuditLog;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+use Illuminate\Validation\ValidationException;
+
+class OrderController extends Controller
+{
+    /**
+     * Daftar pesanan.
+     */
+    public function index(): Response
+    {
+        $orders = Order::query()
+            ->with('customer:id,name')
+            ->withSum([
+                'orderItems as total_amount' => function ($query) {
+                    $query->where('is_bonus', false);
+                }
+            ], DB::raw('quantity * unit_price'))
+            ->withSum([
+                'orderItems as total_items' => function ($query) {
+                    $query->where('is_bonus', false);
+                }
+            ], 'quantity')
+            ->latest('delivery_date')
+            ->latest('id')
+            ->paginate(15);
+
+        return Inertia::render('Pesanan/Index', [
+            'orders' => $orders,
+        ]);
+    }
+
+    /**
+     * Form tambah pesanan.
+     */
+    public function create(): Response
+    {
+        $customers = Customer::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone', 'address']);
+
+        $products = Product::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'default_price']);
+
+        $customerPrices = \App\Models\CustomerPrice::query()
+            ->get(['customer_id', 'product_id', 'price']);
+
+        return Inertia::render('Pesanan/Create', [
+            'customers' => $customers,
+            'products' => $products,
+            'customerPrices' => $customerPrices,
+        ]);
+    }
+
+    /**
+     * Simpan pesanan baru.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => [
+                'required',
+                'exists:customers,id',
+            ],
+            'delivery_date' => [
+                'required',
+                'date',
+            ],
+            'delivery_method' => [
+                'required',
+                'in:diantar,diambil',
+            ],
+            'delivery_address' => [
+                'required',
+                'string',
+            ],
+            'notes' => [
+                'nullable',
+                'string',
+            ],
+            'items' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+            'items.*.product_id' => [
+                'required',
+                'exists:products,id',
+            ],
+            'items.*.quantity' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
+            'items.*.is_bonus' => [
+                'required',
+                'boolean',
+            ],
+        ]);
+
+        $customer = Customer::query()
+            ->where('is_active', true)
+            ->findOrFail($validated['customer_id']);
+
+        $order = DB::transaction(function () use ($validated, $customer) {
+            // Nomor pesanan unik.
+            do {
+                $orderNumber = 'ORD-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6));
+            } while (Order::where('order_number', $orderNumber)->exists());
+
+            $order = Order::create([
+                'order_number' => $orderNumber,
+                'customer_id' => $customer->id,
+                'delivery_date' => $validated['delivery_date'],
+                'delivery_method' => $validated['delivery_method'],
+                'delivery_address' => $validated['delivery_address'],
+                'status' => 'dibuat',
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => auth()->id(),
+            ]);
+
+            foreach ($validated['items'] as $item) {
+                $product = Product::query()
+                    ->where('is_active', true)
+                    ->findOrFail($item['product_id']);
+
+                $isBonus = (bool) $item['is_bonus'];
+
+                $customerPrice = null;
+                $unitPrice = 0;
+
+                if (!$isBonus) {
+                    $customerPrice = \App\Models\CustomerPrice::query()
+                        ->where('customer_id', $customer->id)
+                        ->where('product_id', $product->id)
+                        ->first();
+
+                    $unitPrice = $customerPrice
+                        ? $customerPrice->price
+                        : $product->default_price;
+                }
+
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $product->id,
+                    'customer_price_id' => $customerPrice?->id,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $unitPrice,
+                    'is_bonus' => $isBonus,
+                ]);
+            }
+
+            return $order;
+        });
+
+        return redirect()
+            ->route('orders.index')
+            ->with('success', 'Pesanan berhasil dibuat.');
+    }
+
+    /**
+     * Detail pesanan.
+     */
+    public function show(Order $order): Response
+    {
+        $order->load([
+            'customer',
+            'orderItems.product',
+            'createdBy:id,name',
+        ]);
+
+        $auditLogs = AuditLog::query()
+            ->where('auditable_type', Order::class)
+            ->where('auditable_id', $order->id)
+            ->with('user:id,name')
+            ->orderBy('created_at')
+            ->get([
+                'id',
+                'user_id',
+                'action',
+                'old_values',
+                'new_values',
+                'reason',
+                'created_at',
+            ]);
+
+        return Inertia::render('Pesanan/Show', [
+            'order' => $order,
+            'auditLogs' => $auditLogs,
+        ]);
+    }
+
+    /**
+     * Tandai pesanan sudah diserahkan.
+     */
+    public function deliver(Order $order): RedirectResponse
+    {
+        DB::transaction(function () use ($order) {
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            if ($order->status !== 'dibuat') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya pesanan berstatus Dibuat yang bisa diserahkan.',
+                ]);
+            }
+
+            $oldStatus = $order->status;
+
+            $order->update([
+                'status' => 'diserahkan',
+            ]);
+
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'auditable_type' => Order::class,
+                'auditable_id' => $order->id,
+                'action' => 'status_changed',
+                'old_values' => [
+                    'status' => $oldStatus,
+                ],
+                'new_values' => [
+                    'status' => 'diserahkan',
+                ],
+            ]);
+        });
+
+        return redirect()
+            ->back()
+            ->with('success', 'Pesanan berhasil ditandai sudah diserahkan.');
+    }
+
+    /**
+     * Batalkan pesanan.
+     */
+    public function cancel(Request $request, Order $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reason' => [
+                'nullable',
+                'string',
+                'max:1000',
+            ],
+        ]);
+
+        DB::transaction(function () use ($order, $validated) {
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            if ($order->status !== 'dibuat') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya pesanan berstatus Dibuat yang bisa dibatalkan.',
+                ]);
+            }
+
+            $oldStatus = $order->status;
+
+            $order->update([
+                'status' => 'dibatalkan',
+            ]);
+
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'auditable_type' => Order::class,
+                'auditable_id' => $order->id,
+                'action' => 'status_changed',
+                'old_values' => [
+                    'status' => $oldStatus,
+                ],
+                'new_values' => [
+                    'status' => 'dibatalkan',
+                ],
+                'reason' => $validated['reason'] ?? null,
+            ]);
+        });
+
+        return redirect()
+            ->back()
+            ->with('success', 'Pesanan berhasil dibatalkan.');
+    }
+}

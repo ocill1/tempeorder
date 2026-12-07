@@ -25,9 +25,9 @@ export default function AppLayout({ title, children }: AppLayoutProps) {
 
     const menuAktif: MenuKey = url.startsWith('/customers')
         ? 'pelanggan'
-        : url.startsWith('/pesanan')
+        : url.startsWith('/orders')
           ? 'pesanan'
-          : url.startsWith('/pembayaran')
+          : url.startsWith('/payments')
             ? 'pembayaran'
             : url.startsWith('/products') || url.startsWith('/pengaturan')
               ? 'lainnya'
@@ -35,9 +35,9 @@ export default function AppLayout({ title, children }: AppLayoutProps) {
 
     const menuUtama = [
         { key: 'beranda', label: 'Beranda', href: '/', icon: Home },
-        { key: 'pesanan', label: 'Pesanan', href: '/pesanan', icon: ClipboardList },
+        { key: 'pesanan', label: 'Pesanan', href: '/orders', icon: ClipboardList },
         { key: 'pelanggan', label: 'Pelanggan', href: '/customers', icon: Users },
-        { key: 'pembayaran', label: 'Pembayaran', href: '/pembayaran', icon: Wallet },
+        { key: 'pembayaran', label: 'Pembayaran', href: '/payments', icon: Wallet },
     ] as const;
 
     const menuLainnya = [
