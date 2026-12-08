@@ -20,6 +20,7 @@ class OrderController extends Controller
     /**
      * Daftar pesanan.
      */
+
     public function index(): Response
     {
         $orders = Order::query()
@@ -34,14 +35,40 @@ class OrderController extends Controller
                     $query->where('is_bonus', false);
                 }
             ], 'quantity')
+            ->withSum([
+                'paymentAllocations as paid_amount' => function ($query) {
+                    $query->where('status', 'active')
+                        ->whereHas('payment', function ($paymentQuery) {
+                            $paymentQuery->whereNull('voided_at');
+                        });
+                }
+            ], 'amount')
             ->latest('delivery_date')
             ->latest('id')
             ->paginate(15);
+
+        $orders->through(function ($order) {
+            $total = (float) ($order->total_amount ?? 0);
+            $paid = (float) ($order->paid_amount ?? 0);
+
+            $order->setAttribute('paid_amount', $paid);
+            $order->setAttribute('remaining_amount', max(0, $total - $paid));
+
+            $order->setAttribute(
+                'payment_status',
+                $paid <= 0
+                    ? 'Belum Bayar'
+                    : ($paid >= $total ? 'Lunas' : 'Sebagian')
+            );
+
+            return $order;
+        });
 
         return Inertia::render('Pesanan/Index', [
             'orders' => $orders,
         ]);
     }
+
 
     /**
      * Form tambah pesanan.
@@ -184,6 +211,33 @@ class OrderController extends Controller
             'orderItems.product',
             'createdBy:id,name',
         ]);
+
+        $totalAmount = $order->orderItems
+            ->where('is_bonus', false)
+            ->sum(function ($item) {
+                return (float) $item->quantity * (float) $item->unit_price;
+            });
+
+        $paidAmount = $order->paymentAllocations()
+            ->where('status', 'active')
+            ->whereHas('payment', function ($query) {
+                $query->whereNull('voided_at');
+            })
+            ->sum('amount');
+
+        $paidAmount = (float) $paidAmount;
+
+        $order->setAttribute('total_amount', $totalAmount);
+        $order->setAttribute('paid_amount', $paidAmount);
+        $order->setAttribute('remaining_amount', max(0, $totalAmount - $paidAmount));
+
+        $order->setAttribute(
+            'payment_status',
+            $paidAmount <= 0
+                ? 'Belum Bayar'
+                : ($paidAmount >= $totalAmount ? 'Lunas' : 'Sebagian')
+        );
+
 
         $auditLogs = AuditLog::query()
             ->where('auditable_type', Order::class)

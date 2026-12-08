@@ -11,6 +11,7 @@ import {
     Truck,
     StickyNote,
     Receipt,
+    Wallet,
 } from 'lucide-react';
 
 interface Customer {
@@ -64,8 +65,13 @@ interface Order {
     created_at: string;
     created_by: number | null;
     createdBy: ActivityUser | null;
-}
 
+    // Informasi pembayaran
+    total_amount: number | string;
+    paid_amount: number | string;
+    remaining_amount: number | string;
+    payment_status: 'Belum Bayar' | 'Sebagian' | 'Lunas';
+}
 interface Props {
     order: Order;
     auditLogs: AuditLog[];
@@ -112,6 +118,12 @@ const statusLabel: Record<string, string> = {
     dibuat: 'Dibuat',
     diserahkan: 'Diserahkan',
     dibatalkan: 'Dibatalkan',
+};
+
+const paymentStatusStyle: Record<string, string> = {
+    'Belum Bayar': 'bg-red-100 text-red-700',
+    Sebagian: 'bg-amber-100 text-amber-700',
+    Lunas: 'bg-emerald-100 text-emerald-700',
 };
 
 export default function Show({ order, auditLogs }: Props) {
@@ -213,6 +225,65 @@ export default function Show({ order, auditLogs }: Props) {
                     </div>
                 </div>
             </section>
+
+            {/* Status pembayaran */}
+            <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                    <div>
+                        <p className="text-sm text-slate-500">
+                            Status pembayaran
+                        </p>
+
+                        <span
+                            className={`mt-2 inline-flex rounded-full px-3 py-1.5 text-sm font-semibold ${
+                                paymentStatusStyle[order.payment_status] ??
+                                'bg-slate-100 text-slate-700'
+                            }`}
+                        >
+                            {order.payment_status}
+                        </span>
+                    </div>
+
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                        <Wallet className="h-6 w-6" />
+                    </div>
+                </div>
+
+                <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                    <div className="flex justify-between gap-3 text-sm">
+                        <span className="text-slate-500">
+                            Total pesanan
+                        </span>
+                        <span className="font-semibold text-slate-800">
+                            {formatRupiah(order.total_amount)}
+                        </span>
+                    </div>
+
+                    <div className="flex justify-between gap-3 text-sm">
+                        <span className="text-slate-500">
+                            Sudah dibayar
+                        </span>
+                        <span className="font-semibold text-emerald-700">
+                            {formatRupiah(order.paid_amount)}
+                        </span>
+                    </div>
+
+                    <div className="flex justify-between gap-3 border-t border-slate-100 pt-3">
+                        <span className="font-semibold text-slate-700">
+                            Sisa tagihan
+                        </span>
+                        <span className={`font-bold ${
+                            Number(order.remaining_amount) > 0
+                                ? 'text-red-600'
+                                : 'text-emerald-700'
+                        }`}>
+                            {formatRupiah(order.remaining_amount)}
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+
             {order.status === 'dibuat' && (
                 <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button

@@ -71,9 +71,11 @@ class PaymentController extends Controller
             },
         ]);
 
-        $allocatedAmount = $payment->allocations
-        ->where('status', 'active')
-        ->sum('amount');
+        $allocatedAmount = $payment->voided_at
+        ? 0
+        : $payment->allocations
+            ->where('status', 'active')
+            ->sum('amount');
 
         $orders = Order::query()
             ->where('customer_id', $payment->customer_id)
@@ -136,7 +138,9 @@ class PaymentController extends Controller
         return Inertia::render('Pembayaran/Show', [
             'payment' => $payment,
             'allocatedAmount' => (float) $allocatedAmount,
-            'remainingPayment' => max(0, (float) $payment->amount - (float) $allocatedAmount),
+            'remainingPayment' => $payment->voided_at
+                ? 0
+                : max(0, (float) $payment->amount - (float) $allocatedAmount),
             'eligibleOrders' => $eligibleOrders,
             'openingBalance' => $openingBalanceData,
         ]);
@@ -338,6 +342,38 @@ class PaymentController extends Controller
         return redirect()
             ->route('payments.show', $payment)
             ->with('success', 'Alokasi berhasil dinonaktifkan. Dana kembali tersedia.');
+    }
+
+    /**
+     * Membatalkan pembayaran tanpa menghapus riwayat.
+     */
+    public function voidPayment(Request $request, Payment $payment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'void_reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($payment, $validated) {
+            $payment = Payment::query()
+                ->lockForUpdate()
+                ->findOrFail($payment->id);
+
+            if ($payment->voided_at !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'void_reason' => 'Pembayaran ini sudah dibatalkan.',
+                ]);
+            }
+
+            $payment->update([
+                'voided_at' => now(),
+                'voided_by' => auth()->id(),
+                'void_reason' => $validated['void_reason'] ?? null,
+            ]);
+        });
+
+        return redirect()
+            ->route('payments.show', $payment)
+            ->with('success', 'Pembayaran berhasil dibatalkan.');
     }
 
     /**

@@ -31,6 +31,7 @@ Route::prefix('payments')->name('payments.')->group(function () {
     Route::post('/{payment}/allocations', [PaymentController::class, 'storeAllocation'])->name('allocations.store');
 
     Route::patch('/{payment}/allocations/{allocation}/deactivate', [PaymentController::class, 'deactivateAllocation'])->name('allocations.deactivate');
+    Route::patch('/{payment}/void', [PaymentController::class, 'voidPayment'])->name('void');
 });
 
 Route::prefix('customers')->name('customers.')->group(function () {

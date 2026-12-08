@@ -13,6 +13,7 @@ interface Customer {
     name: string;
 }
 
+
 interface Order {
     id: number;
     order_number: string;
@@ -21,8 +22,12 @@ interface Order {
     status: string;
     total_amount: number | string | null;
     total_items: number | null;
+    paid_amount: number | string | null;
+    remaining_amount: number | string | null;
+    payment_status: 'Belum Bayar' | 'Sebagian' | 'Lunas';
     customer: Customer;
 }
+
 
 interface PaginationLink {
     url: string | null;
@@ -59,11 +64,21 @@ const formatTanggal = (value: string) => {
     }).format(new Date(value));
 };
 
+
+
 const statusStyle: Record<string, string> = {
     dibuat: 'bg-amber-100 text-amber-800',
     diserahkan: 'bg-emerald-100 text-emerald-800',
     dibatalkan: 'bg-red-100 text-red-800',
 };
+
+const paymentStatusStyle: Record<string, string> = {
+    'Belum Bayar': 'bg-red-100 text-red-700',
+    Sebagian: 'bg-amber-100 text-amber-700',
+    Lunas: 'bg-emerald-100 text-emerald-700',
+};
+
+
 
 export default function Index({ orders }: Props) {
     return (
@@ -160,18 +175,61 @@ export default function Index({ orders }: Props) {
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                                <div>
-                                    <p className="text-xs text-slate-400">
-                                        Total pesanan
-                                    </p>
-                                    <p className="mt-1 font-bold text-emerald-700">
-                                        {formatRupiah(order.total_amount)}
-                                    </p>
+                            
+                            <div className="mt-4 border-t border-slate-100 pt-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                        <p className="text-xs text-slate-400">
+                                            Total pesanan
+                                        </p>
+                                        <p className="mt-1 font-bold text-emerald-700">
+                                            {formatRupiah(order.total_amount)}
+                                        </p>
+                                    </div>
+
+                                    <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
                                 </div>
 
-                                <ChevronRight className="h-5 w-5 text-slate-400" />
+                                <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-medium text-slate-500">
+                                            Status pembayaran
+                                        </p>
+
+                                        <span
+                                            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                                paymentStatusStyle[order.payment_status] ??
+                                                'bg-slate-100 text-slate-600'
+                                            }`}
+                                        >
+                                            {order.payment_status}
+                                        </span>
+                                    </div>
+
+                                    <div className="mt-3 flex justify-between text-sm">
+                                        <span className="text-slate-500">
+                                            Sudah dibayar
+                                        </span>
+                                        <span className="font-semibold text-slate-800">
+                                            {formatRupiah(order.paid_amount)}
+                                        </span>
+                                    </div>
+
+                                    <div className="mt-1 flex justify-between text-sm">
+                                        <span className="text-slate-500">
+                                            Sisa tagihan
+                                        </span>
+                                        <span className={`font-bold ${
+                                            Number(order.remaining_amount ?? 0) > 0
+                                                ? 'text-red-600'
+                                                : 'text-emerald-700'
+                                        }`}>
+                                            {formatRupiah(order.remaining_amount)}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
+
                         </Link>
                     ))}
                 </div>
