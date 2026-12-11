@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import AppLayout from '../../Layouts/AppLayout';
 import {
@@ -7,6 +8,11 @@ import {
     Package,
     CalendarDays,
     ShoppingCart,
+    Search,
+    ChevronDown,
+    Check,
+    UserRound,
+    Phone,
 } from 'lucide-react';
 
 interface Customer {
@@ -85,6 +91,43 @@ export default function Create({
             },
         ],
     });
+
+    const [dropdownPelangganTerbuka, setDropdownPelangganTerbuka] =
+    useState(false);
+
+    const [pencarianPelanggan, setPencarianPelanggan] = useState('');
+
+    const pelangganTerfilter = customers.filter((customer) => {
+        const keyword = pencarianPelanggan.toLowerCase();
+
+        return (
+            customer.name.toLowerCase().includes(keyword) ||
+            customer.phone.toLowerCase().includes(keyword)
+        );
+    });
+
+    const [dropdownProdukAktif, setDropdownProdukAktif] =
+    useState<number | null>(null);
+
+    const [pencarianProduk, setPencarianProduk] = useState('');
+
+    const pilihProduk = (index: number, product: Product) => {
+    ubahItem(index, 'product_id', String(product.id));
+
+    setDropdownProdukAktif(null);
+    setPencarianProduk('');
+    };
+
+    const pilihPelanggan = (customer: Customer) => {
+        setData((previous) => ({
+            ...previous,
+            customer_id: String(customer.id),
+            delivery_address: customer.address ?? '',
+        }));
+
+        setDropdownPelangganTerbuka(false);
+        setPencarianPelanggan('');
+    };
 
     const pelangganTerpilih = customers.find(
         (customer) => customer.id === Number(data.customer_id),
@@ -181,64 +224,140 @@ export default function Create({
 
             <form onSubmit={submit} className="space-y-5">
                 {/* Informasi pelanggan */}
-                <section className="rounded-2xl border border-slate-200 bg-white p-4">
-                    <h2 className="mb-4 font-bold text-slate-900">
-                        Informasi Pelanggan
-                    </h2>
+                
+            <div className="relative">
+                <button
+                    type="button"
+                    onClick={() =>
+                        setDropdownPelangganTerbuka(!dropdownPelangganTerbuka)
+                    }
+                    className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left transition-colors ${
+                        dropdownPelangganTerbuka
+                            ? 'border-emerald-600 ring-2 ring-emerald-100'
+                            : 'border-slate-300 hover:border-emerald-500'
+                    }`}
+                >
+                    <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                            <UserRound className="h-5 w-5" />
+                        </div>
 
-                    <div>
-                        <label className="mb-2 block text-sm font-medium text-slate-700">
-                            Pilih pelanggan *
-                        </label>
-
-                        <select
-                            value={data.customer_id}
-                            onChange={(event) => {
-                                const customerId = event.target.value;
-                                const customer = customers.find(
-                                    (item) => item.id === Number(customerId),
-                                );
-
-                                setData((previous) => ({
-                                    ...previous,
-                                    customer_id: customerId,
-                                    delivery_address:
-                                        customer?.address ?? '',
-                                }));
-                            }}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"
-                            required
-                        >
-                            <option value="">Pilih pelanggan</option>
-
-                            {customers.map((customer) => (
-                                <option
-                                    key={customer.id}
-                                    value={customer.id}
-                                >
-                                    {customer.name} - {customer.phone}
-                                </option>
-                            ))}
-                        </select>
-
-                        {errors.customer_id && (
-                            <p className="mt-1 text-sm text-red-600">
-                                {errors.customer_id}
-                            </p>
-                        )}
+                        <div className="min-w-0">
+                            {pelangganTerpilih ? (
+                                <>
+                                    <p className="truncate font-semibold text-slate-900">
+                                        {pelangganTerpilih.name}
+                                    </p>
+                                    <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
+                                        <Phone className="h-3.5 w-3.5" />
+                                        {pelangganTerpilih.phone}
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="font-semibold text-slate-700">
+                                        Pilih pelanggan
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-400">
+                                        Cari nama atau nomor telepon
+                                    </p>
+                                </>
+                            )}
+                        </div>
                     </div>
 
-                    {pelangganTerpilih && (
-                        <div className="mt-3 rounded-xl bg-emerald-50 p-3">
-                            <p className="text-sm font-semibold text-emerald-900">
-                                {pelangganTerpilih.name}
-                            </p>
-                            <p className="mt-1 text-sm text-emerald-800">
-                                {pelangganTerpilih.phone}
+                    <ChevronDown
+                        className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${
+                            dropdownPelangganTerbuka ? 'rotate-180' : ''
+                        }`}
+                    />
+                </button>
+
+                {dropdownPelangganTerbuka && (
+                    <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                        <div className="border-b border-slate-100 p-3">
+                            <div className="flex items-center gap-2 rounded-lg border border-slate-200 px-3">
+                                <Search className="h-4 w-4 shrink-0 text-slate-400" />
+
+                                <input
+                                    type="search"
+                                    autoFocus
+                                    value={pencarianPelanggan}
+                                    onChange={(event) =>
+                                        setPencarianPelanggan(event.target.value)
+                                    }
+                                    placeholder="Cari pelanggan..."
+                                    className="min-h-11 w-full border-0 bg-transparent text-base outline-none focus:ring-0"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="max-h-64 overflow-y-auto p-2">
+                            {pelangganTerfilter.length > 0 ? (
+                                pelangganTerfilter.map((customer) => {
+                                    const terpilih =
+                                        data.customer_id === String(customer.id);
+
+                                    return (
+                                        <button
+                                            key={customer.id}
+                                            type="button"
+                                            onClick={() => pilihPelanggan(customer)}
+                                            className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors ${
+                                                terpilih
+                                                    ? 'bg-emerald-50'
+                                                    : 'hover:bg-slate-50 active:bg-slate-100'
+                                            }`}
+                                        >
+                                            <div className="min-w-0">
+                                                <p className={`truncate font-semibold ${
+                                                    terpilih
+                                                        ? 'text-emerald-800'
+                                                        : 'text-slate-800'
+                                                }`}>
+                                                    {customer.name}
+                                                </p>
+
+                                                <p className="mt-1 flex items-center gap-1 text-sm text-slate-500">
+                                                    <Phone className="h-3.5 w-3.5" />
+                                                    {customer.phone}
+                                                </p>
+                                            </div>
+
+                                            {terpilih && (
+                                                <Check className="h-5 w-5 shrink-0 text-emerald-700" />
+                                            )}
+                                        </button>
+                                    );
+                                })
+                            ) : (
+                                <div className="px-4 py-8 text-center">
+                                    <UserRound className="mx-auto h-8 w-8 text-slate-300" />
+                                    <p className="mt-2 font-medium text-slate-700">
+                                        Pelanggan tidak ditemukan
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-400">
+                                        Coba nama atau nomor telepon lain.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="border-t border-slate-100 bg-slate-50 px-4 py-2">
+                            <p className="text-xs text-slate-500">
+                                {pelangganTerfilter.length} pelanggan ditemukan
                             </p>
                         </div>
-                    )}
-                </section>
+                    </div>
+                )}
+            </div>
+
+            {errors.customer_id && (
+                <p className="mt-1 text-sm text-red-600">
+                    {errors.customer_id}
+                </p>
+            )}
+
 
                 {/* Informasi pengiriman */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -385,31 +504,146 @@ export default function Create({
                                         Jenis tempe *
                                     </label>
 
-                                    <select
-                                        value={item.product_id}
-                                        onChange={(event) =>
-                                            ubahItem(
-                                                index,
-                                                'product_id',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"
-                                        required
-                                    >
-                                        <option value="">
-                                            Pilih produk
-                                        </option>
+                                    
+                                    <div className="relative">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setDropdownProdukAktif(
+                                                    dropdownProdukAktif === index ? null : index
+                                                );
+                                                setPencarianProduk('');
+                                            }}
+                                            className={`flex min-h-[58px] w-full items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3 text-left transition-colors ${
+                                                dropdownProdukAktif === index
+                                                    ? 'border-emerald-600 ring-2 ring-emerald-100'
+                                                    : 'border-slate-300 hover:border-emerald-500'
+                                            }`}
+                                        >
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                                    <Package className="h-5 w-5" />
+                                                </div>
 
-                                        {products.map((p) => (
-                                            <option
-                                                key={p.id}
-                                                value={p.id}
-                                            >
-                                                {p.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                                <div className="min-w-0">
+                                                    {product ? (
+                                                        <>
+                                                            <p className="truncate font-semibold text-slate-900">
+                                                                {product.name}
+                                                            </p>
+                                                            <p className="mt-1 text-xs text-slate-500">
+                                                                Produk terpilih
+                                                            </p>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <p className="font-semibold text-slate-700">
+                                                                Pilih produk
+                                                            </p>
+                                                            <p className="mt-1 text-xs text-slate-400">
+                                                                Pilih jenis tempe
+                                                            </p>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <ChevronDown
+                                                className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${
+                                                    dropdownProdukAktif === index ? 'rotate-180' : ''
+                                                }`}
+                                            />
+                                        </button>
+
+                                        {dropdownProdukAktif === index && (
+                                            <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                                                <div className="border-b border-slate-100 p-3">
+                                                    <div className="flex items-center gap-2 rounded-lg border border-slate-200 px-3">
+                                                        <Search className="h-4 w-4 shrink-0 text-slate-400" />
+
+                                                        <input
+                                                            type="search"
+                                                            autoFocus
+                                                            value={pencarianProduk}
+                                                            onChange={(event) =>
+                                                                setPencarianProduk(event.target.value)
+                                                            }
+                                                            placeholder="Cari nama produk..."
+                                                            className="min-h-11 w-full border-0 bg-transparent text-base outline-none focus:ring-0"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div className="max-h-60 overflow-y-auto p-2">
+                                                    {products.filter((p) =>
+                                                        p.name.toLowerCase().includes(
+                                                            pencarianProduk.toLowerCase()
+                                                        )
+                                                    ).length > 0 ? (
+                                                        products
+                                                            .filter((p) =>
+                                                                p.name.toLowerCase().includes(
+                                                                    pencarianProduk.toLowerCase()
+                                                                )
+                                                            )
+                                                            .map((p) => {
+                                                                const terpilih =
+                                                                    item.product_id === String(p.id);
+
+                                                                return (
+                                                                    <button
+                                                                        key={p.id}
+                                                                        type="button"
+                                                                        onClick={() => pilihProduk(index, p)}
+                                                                        className={`flex min-h-[56px] w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors ${
+                                                                            terpilih
+                                                                                ? 'bg-emerald-50'
+                                                                                : 'hover:bg-slate-50 active:bg-slate-100'
+                                                                        }`}
+                                                                    >
+                                                                        <div className="flex min-w-0 items-center gap-3">
+                                                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                                                                                <Package className="h-4 w-4" />
+                                                                            </div>
+
+                                                                            <span className={`truncate font-semibold ${
+                                                                                terpilih
+                                                                                    ? 'text-emerald-800'
+                                                                                    : 'text-slate-800'
+                                                                            }`}>
+                                                                                {p.name}
+                                                                            </span>
+                                                                        </div>
+
+                                                                        {terpilih && (
+                                                                            <Check className="h-5 w-5 shrink-0 text-emerald-700" />
+                                                                        )}
+                                                                    </button>
+                                                                );
+                                                            })
+                                                    ) : (
+                                                        <div className="px-4 py-8 text-center">
+                                                            <Package className="mx-auto h-8 w-8 text-slate-300" />
+                                                            <p className="mt-2 font-medium text-slate-700">
+                                                                Produk tidak ditemukan
+                                                            </p>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className="border-t border-slate-100 bg-slate-50 px-4 py-2">
+                                                    <p className="text-xs text-slate-500">
+                                                        {products.filter((p) =>
+                                                            p.name.toLowerCase().includes(
+                                                                pencarianProduk.toLowerCase()
+                                                            )
+                                                        ).length} produk ditemukan
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
 
                                     {errors[`items.${index}.product_id`] && (
                                         <p className="mt-1 text-sm text-red-600">

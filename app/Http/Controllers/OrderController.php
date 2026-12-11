@@ -20,20 +20,27 @@ class OrderController extends Controller
     /**
      * Daftar pesanan.
      */
-
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $orders = Order::query()
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'status' => ['nullable', 'in:dibuat,diserahkan,dibatalkan'],
+            'payment_status' => ['nullable', 'in:belum_bayar,sebagian,lunas'],
+        ]);
+
+        $query = Order::query()
             ->with('customer:id,name')
             ->withSum([
                 'orderItems as total_amount' => function ($query) {
                     $query->where('is_bonus', false);
-                }
+                },
             ], DB::raw('quantity * unit_price'))
             ->withSum([
                 'orderItems as total_items' => function ($query) {
                     $query->where('is_bonus', false);
-                }
+                },
             ], 'quantity')
             ->withSum([
                 'paymentAllocations as paid_amount' => function ($query) {
@@ -41,11 +48,55 @@ class OrderController extends Controller
                         ->whereHas('payment', function ($paymentQuery) {
                             $paymentQuery->whereNull('voided_at');
                         });
-                }
-            ], 'amount')
+                },
+            ], 'amount');
+
+        // Cari berdasarkan nomor pesanan atau nama pelanggan.
+        $query->when($filters['search'] ?? null, function ($query, $search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', function ($customerQuery) use ($search) {
+                        $customerQuery->where('name', 'like', "%{$search}%");
+                    });
+            });
+        });
+
+        // Filter rentang tanggal pengiriman.
+        $query->when($filters['date_from'] ?? null, function ($query, $date) {
+            $query->whereDate('delivery_date', '>=', $date);
+        });
+
+        $query->when($filters['date_to'] ?? null, function ($query, $date) {
+            $query->whereDate('delivery_date', '<=', $date);
+        });
+
+        // Filter status pesanan.
+        $query->when($filters['status'] ?? null, function ($query, $status) {
+            $query->where('status', $status);
+        });
+
+        // Filter status pembayaran berdasarkan nilai alokasi aktif.
+        $query->when($filters['payment_status'] ?? null, function ($query, $status) {
+            if ($status === 'belum_bayar') {
+                $query->havingRaw('COALESCE(paid_amount, 0) <= 0');
+            } elseif ($status === 'sebagian') {
+                $query->havingRaw(
+                    'COALESCE(paid_amount, 0) > 0
+                    AND COALESCE(paid_amount, 0) < COALESCE(total_amount, 0)'
+                );
+            } elseif ($status === 'lunas') {
+                $query->havingRaw(
+                    'COALESCE(paid_amount, 0) > 0
+                    AND COALESCE(paid_amount, 0) >= COALESCE(total_amount, 0)'
+                );
+            }
+        });
+
+        $orders = $query
             ->latest('delivery_date')
             ->latest('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $orders->through(function ($order) {
             $total = (float) ($order->total_amount ?? 0);
@@ -66,8 +117,16 @@ class OrderController extends Controller
 
         return Inertia::render('Pesanan/Index', [
             'orders' => $orders,
+            'filters' => [
+                'search' => $filters['search'] ?? '',
+                'date_from' => $filters['date_from'] ?? '',
+                'date_to' => $filters['date_to'] ?? '',
+                'status' => $filters['status'] ?? '',
+                'payment_status' => $filters['payment_status'] ?? '',
+            ],
         ]);
     }
+
 
 
     /**

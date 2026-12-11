@@ -1,5 +1,6 @@
 import AppLayout from '../../Layouts/AppLayout';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import {
     Plus,
     ClipboardList,
@@ -43,8 +44,16 @@ interface PaginatedOrders {
     total: number;
 }
 
+interface Filters {
+    search: string;
+    date_from: string;
+    date_to: string;
+    status: string;
+    payment_status: string;
+}
 interface Props {
     orders: PaginatedOrders;
+    filters: Filters;
 }
 
 const formatRupiah = (value: number | string | null) => {
@@ -80,7 +89,36 @@ const paymentStatusStyle: Record<string, string> = {
 
 
 
-export default function Index({ orders }: Props) {
+export default function Index({ orders, filters }: Props) {
+    const [formFilters, setFormFilters] = useState<Filters>(filters);
+
+    const handleFilter = (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        router.get('/orders', { ...formFilters }, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    const handleReset = () => {
+        const emptyFilters: Filters = {
+            search: '',
+            date_from: '',
+            date_to: '',
+            status: '',
+            payment_status: '',
+        };
+
+        setFormFilters(emptyFilters);
+
+        router.get('/orders', { ...emptyFilters }, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
     return (
         <AppLayout title="Pesanan">
             <div className="mb-6 flex items-center justify-between">
@@ -102,6 +140,133 @@ export default function Index({ orders }: Props) {
                     <span className="sm:hidden">Tambah</span>
                 </Link>
             </div>
+
+
+            {/* Pencarian dan Filter */}
+            <form
+                onSubmit={handleFilter}
+                className="mb-4 rounded-2xl border border-slate-200 bg-white p-4"
+            >
+                <h2 className="mb-3 font-bold text-slate-900">
+                    Cari dan Filter Pesanan
+                </h2>
+
+                <div className="space-y-3">
+                    <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                            Cari pelanggan atau nomor pesanan
+                        </label>
+                        <input
+                            type="search"
+                            value={formFilters.search}
+                            onChange={(e) =>
+                                setFormFilters({
+                                    ...formFilters,
+                                    search: e.target.value,
+                                })
+                            }
+                            placeholder="Nama pelanggan / ORD-..."
+                            className="min-h-12 w-full rounded-xl border border-slate-300 px-4 text-base outline-none focus:border-emerald-600"
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="mb-1 block text-sm font-medium text-slate-700">
+                                Dari tanggal
+                            </label>
+                            <input
+                                type="date"
+                                value={formFilters.date_from}
+                                onChange={(e) =>
+                                    setFormFilters({
+                                        ...formFilters,
+                                        date_from: e.target.value,
+                                    })
+                                }
+                                className="min-h-12 w-full rounded-xl border border-slate-300 px-2 text-sm outline-none focus:border-emerald-600"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-sm font-medium text-slate-700">
+                                Sampai tanggal
+                            </label>
+                            <input
+                                type="date"
+                                value={formFilters.date_to}
+                                onChange={(e) =>
+                                    setFormFilters({
+                                        ...formFilters,
+                                        date_to: e.target.value,
+                                    })
+                                }
+                                className="min-h-12 w-full rounded-xl border border-slate-300 px-2 text-sm outline-none focus:border-emerald-600"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                            Status Pesanan
+                        </label>
+                        <select
+                            value={formFilters.status}
+                            onChange={(e) =>
+                                setFormFilters({
+                                    ...formFilters,
+                                    status: e.target.value,
+                                })
+                            }
+                            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:border-emerald-600"
+                        >
+                            <option value="">Semua Status</option>
+                            <option value="dibuat">Dibuat</option>
+                            <option value="diserahkan">Diserahkan</option>
+                            <option value="dibatalkan">Dibatalkan</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="mb-1 block text-sm font-medium text-slate-700">
+                            Status Pembayaran
+                        </label>
+                        <select
+                            value={formFilters.payment_status}
+                            onChange={(e) =>
+                                setFormFilters({
+                                    ...formFilters,
+                                    payment_status: e.target.value,
+                                })
+                            }
+                            className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:border-emerald-600"
+                        >
+                            <option value="">Semua Pembayaran</option>
+                            <option value="belum_bayar">Belum Bayar</option>
+                            <option value="sebagian">Sebagian</option>
+                            <option value="lunas">Lunas</option>
+                        </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                            type="submit"
+                            className="min-h-12 rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800"
+                        >
+                            Terapkan Filter
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleReset}
+                            className="min-h-12 rounded-xl border border-slate-300 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </form>
+
 
             <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-sm text-slate-500">

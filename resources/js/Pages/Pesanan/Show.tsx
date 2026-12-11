@@ -129,6 +129,8 @@ const paymentStatusStyle: Record<string, string> = {
 export default function Show({ order, auditLogs }: Props) {
     const items = order.order_items ?? [];
     const [showCancelModal, setShowCancelModal] = useState(false);
+    const [showDeliverModal, setShowDeliverModal] = useState(false);
+    const [delivering, setDelivering] = useState(false);
 
     const {
     data,
@@ -146,11 +148,17 @@ export default function Show({ order, auditLogs }: Props) {
 });
 
     const handleDeliver = () => {
-        if (!confirm('Yakin pesanan ini sudah diserahkan kepada pelanggan?')) {
-            return;
-        }
+        setDelivering(true);
 
-        router.patch(`/orders/${order.id}/deliver`);
+        router.patch(`/orders/${order.id}/deliver`, {}, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowDeliverModal(false);
+            },
+            onFinish: () => {
+                setDelivering(false);
+            },
+        });
     };
 
     const handleCancel = (e: React.FormEvent) => {
@@ -288,7 +296,7 @@ export default function Show({ order, auditLogs }: Props) {
                 <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                         type="button"
-                        onClick={handleDeliver}
+                        onClick={() => setShowDeliverModal(true)}
                         className="flex min-h-12 items-center justify-center rounded-xl bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-700"
                     >
                         Tandai Diserahkan
@@ -569,6 +577,75 @@ export default function Show({ order, auditLogs }: Props) {
                     </p>
                 </section>
             )}
+
+
+            {/* Modal Konfirmasi Penyerahan */}
+            {showDeliverModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    onClick={() => {
+                        if (!delivering) setShowDeliverModal(false);
+                    }}
+                >
+                    <div
+                        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                            <Truck className="h-6 w-6" />
+                        </div>
+
+                        <h2 className="mt-4 text-lg font-bold text-slate-900">
+                            Tandai Pesanan Diserahkan?
+                        </h2>
+
+                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                            Pastikan pesanan <strong>{order.order_number}</strong>{' '}
+                            sudah benar-benar diserahkan kepada pelanggan.
+                        </p>
+
+                        <div className="mt-4 rounded-xl bg-slate-50 p-3">
+                            <p className="text-xs text-slate-500">
+                                Status saat ini
+                            </p>
+
+                            <div className="mt-2 flex items-center gap-2">
+                                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                                    Dibuat
+                                </span>
+
+                                <span className="text-slate-400">→</span>
+
+                                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                                    Diserahkan
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setShowDeliverModal(false)}
+                                disabled={delivering}
+                                className="min-h-12 rounded-xl border border-slate-300 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                                Batal
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={handleDeliver}
+                                disabled={delivering}
+                                className="min-h-12 rounded-xl bg-emerald-600 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                                {delivering ? 'Memproses...' : 'Ya, Serahkan'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+
             {showCancelModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">

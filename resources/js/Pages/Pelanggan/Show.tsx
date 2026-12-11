@@ -20,12 +20,31 @@ interface Product {
     has_special_price: boolean;
 }
 
+interface Piutang {
+    total_tagihan: number;
+    total_dibayar: number;
+    sisa_piutang: number;
+    saldo_awal: {
+        total: number;
+        dibayar: number;
+        sisa: number;
+    };
+    pesanan: {
+        id: number;
+        order_number: string;
+        delivery_date: string | null;
+        total_amount: number;
+        paid_amount: number;
+        remaining_amount: number;
+    }[];
+}
 interface ShowProps {
     customer: Customer;
     products: Product[];
+    piutang: Piutang;
 }
 
-export default function Show({ customer, products }: ShowProps) {
+export default function Show({ customer, products, piutang, }: ShowProps) {
     const [showConfirm, setShowConfirm] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
 
@@ -240,6 +259,167 @@ export default function Show({ customer, products }: ShowProps) {
                     </div>
                 )}
             </div>
+
+
+            {/* Ringkasan Piutang */}
+            <section className="mt-6">
+                <div className="mb-4">
+                    <h2 className="text-xl font-bold text-slate-900">
+                        Ringkasan Piutang
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Informasi tagihan dan pembayaran pelanggan.
+                    </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <p className="text-sm text-slate-500">
+                                Total Tagihan
+                            </p>
+                            <p className="mt-1 text-lg font-bold text-slate-900">
+                                {formatRupiah(piutang.total_tagihan)}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-sm text-slate-500">
+                                Sudah Dibayar
+                            </p>
+                            <p className="mt-1 text-lg font-bold text-emerald-700">
+                                {formatRupiah(piutang.total_dibayar)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="mt-5 rounded-xl bg-amber-50 p-4">
+                        <p className="text-sm font-medium text-amber-800">
+                            Sisa Piutang
+                        </p>
+                        <p className="mt-1 text-2xl font-bold text-amber-900">
+                            {formatRupiah(piutang.sisa_piutang)}
+                        </p>
+                    </div>
+
+                    {piutang.saldo_awal.total > 0 && (
+                        <div className="mt-5 border-t border-slate-100 pt-4">
+                            <h3 className="font-semibold text-slate-900">
+                                Rincian Saldo Awal
+                            </h3>
+
+                            <div className="mt-3 space-y-2 text-sm">
+                                <div className="flex justify-between gap-3">
+                                    <span className="text-slate-500">
+                                        Saldo awal
+                                    </span>
+                                    <span className="font-medium text-slate-900">
+                                        {formatRupiah(piutang.saldo_awal.total)}
+                                    </span>
+                                </div>
+
+                                <div className="flex justify-between gap-3">
+                                    <span className="text-slate-500">
+                                        Sudah dibayar
+                                    </span>
+                                    <span className="font-medium text-emerald-700">
+                                        {formatRupiah(piutang.saldo_awal.dibayar)}
+                                    </span>
+                                </div>
+
+                                <div className="flex justify-between gap-3">
+                                    <span className="text-slate-500">
+                                        Sisa saldo awal
+                                    </span>
+                                    <span className="font-semibold text-slate-900">
+                                        {formatRupiah(piutang.saldo_awal.sisa)}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Daftar pesanan yang belum lunas */}
+                <div className="mt-5">
+                    <h3 className="mb-3 font-bold text-slate-900">
+                        Pesanan Belum Lunas
+                    </h3>
+
+                    {piutang.pesanan.length > 0 ? (
+                        <div className="space-y-3">
+                            {piutang.pesanan.map((order) => (
+                                <Link
+                                    key={order.id}
+                                    href={`/orders/${order.id}`}
+                                    className="block rounded-2xl border border-slate-200 bg-white p-4 hover:bg-slate-50"
+                                >
+                                    <div className="flex items-center justify-between gap-3">
+                                        <p className="font-semibold text-slate-900">
+                                            {order.order_number}
+                                        </p>
+
+                                        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                                            Belum Lunas
+                                        </span>
+                                    </div>
+
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        {order.delivery_date
+                                            ? new Intl.DateTimeFormat('id-ID', {
+                                                day: 'numeric',
+                                                month: 'long',
+                                                year: 'numeric',
+                                            }).format(
+                                                new Date(order.delivery_date + 'T00:00:00')
+                                            )
+                                            : 'Tanggal tidak tersedia'}
+                                    </p>
+
+                                    <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm">
+                                        <div className="flex justify-between">
+                                            <span className="text-slate-500">
+                                                Total pesanan
+                                            </span>
+                                            <span className="font-medium text-slate-900">
+                                                {formatRupiah(order.total_amount)}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex justify-between">
+                                            <span className="text-slate-500">
+                                                Sudah dibayar
+                                            </span>
+                                            <span className="font-medium text-emerald-700">
+                                                {formatRupiah(order.paid_amount)}
+                                            </span>
+                                        </div>
+
+                                        <div className="flex justify-between">
+                                            <span className="font-semibold text-slate-700">
+                                                Sisa tagihan
+                                            </span>
+                                            <span className="font-bold text-amber-800">
+                                                {formatRupiah(order.remaining_amount)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+                            <p className="font-semibold text-slate-700">
+                                Tidak ada pesanan yang belum lunas
+                            </p>
+                            <p className="mt-1 text-sm text-slate-500">
+                                Semua pesanan yang sudah diserahkan telah lunas.
+                            </p>
+                        </div>
+                    )}
+                </div>
+            </section>
+
 
             {/* Pengaturan Harga Produk */}
             <div className="mt-6">
